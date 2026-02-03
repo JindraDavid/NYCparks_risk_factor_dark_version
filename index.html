@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet-search.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <style>
+            html, body {
+                height: 100%; 
+                padding: 0;
+                margin: 0;
+                background-color: #050505;
+            }
+            
+            #map {
+                width: 100%;
+                height: 100%; 
+                padding: 0;
+                margin: 0;
+            }
+
+            /* GLASSMORPHISM PANELY */
+            .park-navigator, .legend, .info, .leaflet-control.abstractUncollapsed, .abstract, #park-info-panel {
+                background-color: rgba(20, 20, 20, 0.7) !important;
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                color: #ffffff !important;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 12px;
+                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+                font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            }
+
+            /* FIXNÍ PANEL PRO INFORMACE - POSUNUTO DOLŮ */
+            #park-info-panel {
+                position: fixed;
+                bottom: 25px;
+                left: 20px;
+                width: 340px;
+                z-index: 2000;
+                padding: 15px;
+                display: none;
+            }
+            #park-info-panel table { width: 100%; border-collapse: collapse; }
+            #park-info-panel th { color: #aaa; font-weight: normal; border-bottom: 1px solid #333; font-size: 11px; text-align: left; padding: 2px 0; }
+            #park-info-panel td { border-bottom: 1px solid #333; font-size: 11px; color: #eee; padding: 2px 0; }
+
+            .abstract {
+                width: 30px; height: 30px; line-height: 30px; text-align: center;
+                cursor: pointer; font-weight: bold; font-size: 18px;
+            }
+            
+            .leaflet-control.abstractUncollapsed {
+                padding: 15px; max-width: 300px; font-size: 13px; line-height: 1.4;
+            }
+
+            .park-navigator {
+                position: absolute; bottom: 25px; left: 50%;
+                transform: translateX(-50%); z-index: 1000; 
+                padding: 12px 20px; display: flex; align-items: center; gap: 15px;
+            }
+            .park-navigator button {
+                padding: 10px 18px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 8px; background-color: rgba(255, 255, 255, 0.1);
+                color: white; font-weight: 600; transition: all 0.3s ease;
+            }
+            #current-park-name { display: none; }
+
+            .legend { padding: 15px; line-height: 24px; }
+            .legend i {
+                width: 18px; height: 18px; float: left; margin-right: 10px;
+                border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.1);
+            }
+
+            .info { padding: 5px 15px; }
+            .info h2 { margin: 10px 0; font-size: 18px; text-transform: uppercase; }
+
+            .leaflet-bar a {
+                background-color: rgba(20, 20, 20, 0.8) !important;
+                backdrop-filter: blur(5px);
+                color: #fff !important;
+                border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            }
+            
+            .leaflet-control-search {
+                background: rgba(20, 20, 20, 0.8) !important;
+                backdrop-filter: blur(5px);
+                border: 1px solid rgba(255, 255, 255, 0.1) !important;
+                border-radius: 8px !important;
+            }
+            .leaflet-control-search .search-button {
+                background-color: transparent !important;
+                background-image: none !important;
+                color: #fff !important;
+                text-align: center;
+                line-height: 30px;
+                font-size: 14px;
+            }
+
+            .park-label {
+                background: none !important; border: none !important; box-shadow: none !important;
+                font-weight: 900; font-size: 11px; color: #ffffff; text-transform: uppercase;
+                text-shadow: 2px 2px 4px #000, -2px -2px 4px #000, 2px -2px 4px #000, -2px 2px 4px #000;
+                pointer-events: none;
+            }
+        </style>
+        <title>NYC Parks - Dark Glass Edition</title>
+    </head>
+    <body>
+        <div id="map"></div>
+        
+        <div id="park-info-panel"></div>
+        
+        <div class="park-navigator">
+            <button onclick="showPreviousPark()">&#9664;</button>
+            <span id="current-park-name"></span>
+            <button onclick="showNextPark()">&#9654;</button>
+        </div>
+
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-search.js"></script>
+        <script src="data/ParksbyRiskFactor_1.js"></script>
+        
+        <script>
+            var currentIndex = 0;
+            var parkFeatures = json_ParksbyRiskFactor_1.features; 
+            var layer_ParksbyRiskFactor_1; 
+            var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+            
+            function updateInfoPanel(feature) {
+                var panel = document.getElementById('park-info-panel');
+                panel.style.display = 'block';
+                
+                var props = feature.properties;
+                var rawField = String(props['Sports Fie'] || "");
+                var fieldType = (rawField.toLowerCase().replace(/\s/g, '') === 'naturalturf') ? 'natural turf' : rawField;
+                var riskVal = parseFloat(props['Sports F14']) || 0;
+                var barColor = (riskVal <= 25) ? '#167d07' : (riskVal <= 50) ? '#84bb0f' : (riskVal <= 75) ? '#ecdd16' : (riskVal <= 90) ? '#ef670a' : '#ff0000';
+
+                panel.innerHTML = `
+                <div style="display:flex; flex-direction:row; align-items:stretch; padding:5px;">
+                    <div style="flex:1; overflow-y: auto; max-height: 400px; padding-right: 10px;">
+                        <table>
+                            <tr><td colspan="2"><strong style="font-size:16px; color:#FFFFFF;">${props['Name'] || 'Unknown Park'}</strong></td></tr>
+                            <tr><th>Type of field</th><td>${autolinker.link(String(fieldType))}</td></tr>
+                            <tr><th>Risk factor</th><td>${props['Sports F_1'] || ''}</td></tr>
+                            <tr><th>Fine particles (PM 2.5)</th><td>${props['Sports F_2'] || ''}</td></tr>
+                            <tr><th>Black Carbon</th><td>${props['Sports F_3'] || ''}</td></tr>
+                            <tr><th>Nitric Oxide (NO)</th><td>${props['Sports F_4'] || ''}</td></tr>
+                            <tr><th>Nitrogen Dioxide (NO₂)</th><td>${props['Sports F_5'] || ''}</td></tr>
+                            <tr><th>Ozone (O₃)</th><td>${props['Sports F_6'] || ''}</td></tr>
+                            <tr><th>Sulfur Dioxide (SO₂)</th><td>${props['Sports F_7'] || ''}</td></tr>
+                            <tr><th>Asthma visits (age 5-17)</th><td>${props['Sports F_8'] || ''}</td></tr>
+                            <tr><th>Traffic Density</th><td>${props['Sports F_9'] || ''}</td></tr>
+                            <tr><th>Tree canopy %</th><td>${props['Sports F10'] || ''}</td></tr>
+                            <tr><th>Tree canopy (sq km)</th><td>${props['Sports F11'] || ''}</td></tr>
+                            <tr><th>Pop. per sq km</th><td>${props['Sports F12'] || ''}</td></tr>
+                            <tr><th>Heat vulnerability</th><td>${props['Sports F13'] || ''}</td></tr>
+                        </table>
+                    </div>
+                    <div style="display:flex; flex-direction:column; align-items:center; margin-left:5px; min-width:65px;">
+                        <span style="font-size:9px; color:#aaa; text-transform:uppercase; text-align:center;">Total Risk</span>
+                        <b style="color:#fff; font-size:12px; margin-bottom:10px;">${riskVal} / 100</b>
+                        <div style="display:flex; flex-direction:column-reverse; background-color: rgba(255,255,255,0.1); border-radius: 10px; width: 14px; flex-grow: 1; border: 0.5px solid rgba(255,255,255,0.2); margin-bottom: 5px; overflow: hidden; min-height: 150px;">
+                            <div id="risk-bar-fill" style="background-color: ${barColor}; width: 100%; height: 0%; border-radius: 10px; box-shadow: 0 0 8px ${barColor}; transition: height 1s cubic-bezier(0.17, 0.67, 0.83, 0.67);"></div>
+                        </div>
+                    </div>
+                </div>`;
+
+                setTimeout(function() {
+                    var fillBar = document.getElementById('risk-bar-fill');
+                    if (fillBar) fillBar.style.height = riskVal + '%';
+                }, 100);
+            }
+
+            function displayCurrentPark() {
+                if (parkFeatures.length === 0) return;
+                var feature = parkFeatures[currentIndex];
+                var layer = layer_ParksbyRiskFactor_1 ? layer_ParksbyRiskFactor_1.getLayers().find(l => l.feature === feature) : null;
+                if (layer) {
+                    var bounds = layer.getBounds();
+                    var mapSize = map.getSize();
+                    map.fitBounds(bounds, { padding: [mapSize.x * 0.25, mapSize.y * 0.25], duration: 0.8 });
+                    updateInfoPanel(feature);
+                }
+            }
+
+            function showPreviousPark() { currentIndex = (currentIndex - 1 + parkFeatures.length) % parkFeatures.length; displayCurrentPark(); }
+            function showNextPark() { currentIndex = (currentIndex + 1) % parkFeatures.length; displayCurrentPark(); }
+
+            var map = L.map('map', { zoomControl:false, maxZoom:28, minZoom:1 });
+            
+            map.createPane('pane_Basemap_0');
+            map.getPane('pane_Basemap_0').style.zIndex = 400;
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                pane: 'pane_Basemap_0', opacity: 1.0, attribution: '© CARTO'
+            }).addTo(map);
+
+            function pop_ParksbyRiskFactor_1(feature, layer) {
+                layer.on({
+                    mouseout: function(e) { layer_ParksbyRiskFactor_1.resetStyle(e.target); },
+                    mouseover: function(e) { 
+                        e.target.setStyle({ stroke: true, color: '#ffffff', weight: 4, fillOpacity: 0.9 });
+                        if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) { e.target.bringToFront(); }
+                    },
+                    click: function(e) {
+                        currentIndex = parkFeatures.indexOf(feature);
+                        updateInfoPanel(feature);
+                    }
+                });
+                layer.bindTooltip(feature.properties['Name'], { permanent: true, direction: 'center', className: 'park-label' });
+            }
+
+            function style_ParksbyRiskFactor_1_0(feature) {
+                var val = feature.properties['Sports F14'];
+                var style = { pane: 'pane_ParksbyRiskFactor_1', stroke: true, color: 'rgba(255,255,255,0.1)', weight: 1, fill: true, fillOpacity: 0.8, interactive: true };
+                if (val <= 25) style.fillColor = '#167d07';
+                else if (val <= 50) style.fillColor = '#84bb0f';
+                else if (val <= 75) style.fillColor = '#ecdd16';
+                else if (val <= 90) style.fillColor = '#ef670a';
+                else style.fillColor = '#ff0000';
+                return style;
+            }
+
+            map.createPane('pane_ParksbyRiskFactor_1');
+            map.getPane('pane_ParksbyRiskFactor_1').style.zIndex = 401;
+            layer_ParksbyRiskFactor_1 = new L.geoJson(json_ParksbyRiskFactor_1, { 
+                pane: 'pane_ParksbyRiskFactor_1', onEachFeature: pop_ParksbyRiskFactor_1, style: style_ParksbyRiskFactor_1_0,
+            }).addTo(map);
+
+            var title = new L.Control({'position':'topleft'});
+            title.onAdd = function (map) {
+                this._div = L.DomUtil.create('div', 'info');
+                this._div.innerHTML = '<h2>NYC Parks Risk Map</h2>';
+                return this._div;
+            };
+            title.addTo(map);
+
+            var abstract = new L.Control({'position':'topright'});
+            abstract.onAdd = function (map) {
+                this._div = L.DomUtil.create('div', 'leaflet-control abstract');
+                this._div.id = "abstract";
+                this._div.setAttribute("onmouseenter", "abstract.show()");
+                this._div.setAttribute("onmouseleave", "abstract.hide()");
+                this._div.innerHTML = 'i';
+                return this._div;
+            };
+            abstract.show = function () {
+                this._div.classList.remove("abstract");
+                this._div.classList.add("abstractUncollapsed");
+                this._div.innerHTML = 'The map categorizes and visualizes complex data related to air quality, traffic, heat vulnerability, asthma rates, and park features to inform decision-making and public awareness regarding park safety and quality.<br />Each park is represented by a color-coded marker based on a calculated Total Risk score, categorized into five levels (Dark Green: Low Risk, to Red: High Risk). Detailed risk factors, including fine particulate matter ($PM_{2.5}$), Black Carbon, traffic density, and estimated annual asthma emergency department visits, are available via clickable pop-up windows.<br /><br />' + '<i>© OpenStreetMap contributors. Data licensed under ODbL (Open Database Licence). Basemap tiles provided by RRZEOpenStreetMap HD. Risk Analysis Layer: NYC Parks by Risk Factors (Author: David Jindra; Client: Quantilus, represented by Debarshi Chaudhury)</i>';
+            };
+            abstract.hide = function () {
+                this._div.classList.remove("abstractUncollapsed");
+                this._div.classList.add("abstract");
+                this._div.innerHTML = 'i';
+            };
+            abstract.addTo(map);
+
+            var legend = L.control({position: 'bottomright'});
+            legend.onAdd = function (map) {
+                var div = L.DomUtil.create('div', 'legend'),
+                    colors = ['#167d07', '#84bb0f', '#ecdd16', '#ef670a', '#ff0000'],
+                    labels = ['Low', 'Minor', 'Moderate', 'Increased', 'High'];
+                div.innerHTML = '<strong>Risk Level</strong><br>';
+                for (var i = 0; i < labels.length; i++) {
+                    div.innerHTML += '<i style="background:' + colors[i] + '"></i> ' + labels[i] + '<br>';
+                }
+                return div;
+            };
+            legend.addTo(map);
+
+            var searchControl = new L.Control.Search({
+                layer: layer_ParksbyRiskFactor_1,
+                initial: false,
+                hideMarkerOnCollapse: true,
+                propertyName: 'Name'
+            });
+            map.addControl(searchControl);
+            
+            var searchBtn = document.querySelector('.leaflet-control-search .search-button');
+            searchBtn.classList.add('fa', 'fa-search');
+            searchBtn.style.color = '#fff';
+
+            function checkLabelVisibility() {
+                var z = map.getZoom();
+                document.querySelectorAll('.leaflet-tooltip.park-label').forEach(l => l.style.display = (z >= 15) ? 'block' : 'none');
+            }
+            map.on('zoomend', checkLabelVisibility);
+            setTimeout(displayCurrentPark, 500); 
+        </script>
+    </body>
+</html>
